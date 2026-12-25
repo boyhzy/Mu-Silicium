@@ -24,6 +24,8 @@
 #include "Pcie0.h"
 
 STATIC EFI_GUID mWinBootDiagGuid = { 0x5b1f3e6a, 0x2c44, 0x4a2e, { 0x9b, 0x1f, 0x3c, 0xd7, 0x55, 0x10, 0xe2, 0x71 } };
+STATIC CHAR16 mDiagBuf[1024];
+STATIC UINTN  mDiagLen = 0;
 
 STATIC VOID
 WinBootDiag (
@@ -37,9 +39,43 @@ WinBootDiag (
   VA_START (Args, Format);
   UnicodeVSPrint (Buf, sizeof (Buf), Format, Args);
   VA_END (Args);
+  if (mDiagLen + StrLen (Buf) + 4 < ARRAY_SIZE (mDiagBuf)) {
+    UnicodeSPrint (mDiagBuf + mDiagLen, sizeof (mDiagBuf) - mDiagLen * sizeof (CHAR16), L"%s\r\n", Buf);
+    mDiagLen = StrLen (mDiagBuf);
+  }
   gRT->SetVariable ((CHAR16 *)Name, &mWinBootDiagGuid,
     EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
     StrSize (Buf), Buf);
+}
+
+STATIC VOID
+WinBootWriteDiag (
+  IN EFI_HANDLE *FileSystems,
+  IN UINTN      FileSystemCount
+  )
+{
+  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *Fs;
+  EFI_FILE_PROTOCOL *Root;
+  EFI_FILE_PROTOCOL *File;
+  UINTN Size;
+
+  for (UINTN Index = 0; Index < FileSystemCount; Index++) {
+    if (EFI_ERROR (gBS->HandleProtocol (FileSystems[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs))) {
+      continue;
+    }
+    if (EFI_ERROR (Fs->OpenVolume (Fs, &Root))) {
+      continue;
+    }
+    if (!EFI_ERROR (Root->Open (Root, &File, L"\winboot-diag.txt",
+                    EFI_FILE_MODE_CREATE | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_READ, 0))) {
+      Size = mDiagLen * sizeof (CHAR16);
+      File->Write (File, &Size, mDiagBuf);
+      File->Close (File);
+      Root->Close (Root);
+      return;
+    }
+    Root->Close (Root);
+  }
 }
 
 
@@ -288,6 +324,7 @@ WindowsBootEntry (
     }
   }
 
+  WinBootWriteDiag (Handles, Count);
   FreePool (Handles);
   return Status;
 }
