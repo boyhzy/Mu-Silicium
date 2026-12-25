@@ -45,6 +45,7 @@
 [Protocols]
   gChargerExProtocolGuid
   gEfiBlockIoProtocolGuid
+  gEfiLoadedImageProtocolGuid
   gEfiDiskIoProtocolGuid
   gEfiGraphicsOutputProtocolGuid
   gEfiPartitionInfoProtocolGuid
