@@ -164,14 +164,17 @@ BootFvApp (
   return Status;
 }
 
+STATIC EFI_GUID mWinBootDiagGuid = { 0x5b1f3e6a, 0x2c44, 0x4a2e, { 0x9b, 0x1f, 0x3c, 0xd7, 0x55, 0x10, 0xe2, 0x71 } };
+
 STATIC EFI_STATUS
 BootWindows (VOID)
 {
   EFI_HANDLE *Handles = NULL;
   UINTN Count = 0;
-  UINTN Found = 0;
-  EFI_HANDLE BootChild = NULL;
   EFI_STATUS Status;
+  EFI_STATUS Final;
+  CHAR16 Buf[160];
+  STATIC CONST CHAR16 *CONST Names[] = { L"WBD1", L"WBD2", L"WBD3", L"WBD4", L"WBD5", L"WBD6" };
 
   Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &Count, &Handles);
   if (EFI_ERROR (Status)) {
@@ -179,31 +182,17 @@ BootWindows (VOID)
     return Status;
   }
   BootLog (L"FS handles: %u", (UINT32)Count);
-  for (UINTN Index = 0; Index < Count; Index++) {
-    EFI_DEVICE_PATH_PROTOCOL *Path = FileDevicePath (Handles[Index], L"\\EFI\\BOOT\\BOOTAA64.EFI");
-    EFI_HANDLE Child;
-    if (Path == NULL) {
-      continue;
-    }
-    Status = gBS->LoadImage (TRUE, gImageHandle, Path, NULL, 0, &Child);
-    FreePool (Path);
-    if (!EFI_ERROR (Status)) {
-      Found++;
-      if (BootChild == NULL) {
-        BootChild = Child;
-      } else {
-        gBS->UnloadImage (Child);
-      }
-    }
-  }
-  BootLog (L"bootaa64 on FS: %u", (UINT32)Found);
   FreePool (Handles);
-  if (BootChild != NULL) {
-    EFI_STATUS StartStatus = gBS->StartImage (BootChild, NULL, NULL);
-    BootLog (L"bootmgr start: %r", StartStatus);
-    gBS->UnloadImage (BootChild);
+
+  Final = BootFvApp (&mWindowsBootGuid, L"Windows Boot");
+
+  for (UINTN Index = 0; Index < ARRAY_SIZE (Names); Index++) {
+    UINTN Size = sizeof (Buf);
+    if (!EFI_ERROR (gRT->GetVariable ((CHAR16 *)Names[Index], &mWinBootDiagGuid, NULL, &Size, Buf))) {
+      BootLog (L"%s", Buf);
+    }
   }
-  return BootFvApp (&mWindowsBootGuid, L"Windows Boot");
+  return Final;
 }
 
 STATIC EFI_STATUS
