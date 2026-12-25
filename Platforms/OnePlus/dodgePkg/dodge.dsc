@@ -35,6 +35,7 @@
 !include PakalaPkg/PakalaPkg.dsc.inc
 
 [PcdsFixedAtBuild]
+  gQcomPkgTokenSpaceGuid.PcdMassStorageFile|{ 0x35, 0x1F, 0xC9, 0x72, 0x94, 0x18, 0x2C, 0x4E, 0x84, 0x76, 0x66, 0xC7, 0x27, 0x51, 0x48, 0xD5 }
   #
   # DDR Memory
   #
@@ -77,6 +78,11 @@
   # QCOM Libraries
   #
   ConfigurationMapLib|dodgePkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf
+  DeviceBootManagerLib|dodgePkg/Library/DeviceBootManagerLib/DeviceBootManagerLib.inf
+  PlatformBootOptionsLib|dodgePkg/Library/PlatformBootOptionsLib/PlatformBootOptionsLib.inf
+  WindowsKernelPatchLib|dodgePkg/Library/WindowsKernelPatchLib/WindowsKernelPatchLib.inf
+  ResetSystemLib|dodgePkg/Library/ResetSystemLib/ResetSystemLib.inf
+  HwResetSystemLib|dodgePkg/Library/ResetSystemLib/ResetSystemLib.inf
 
 [Components]
   ArmPkg/Drivers/CpuDxe/CpuDxe.inf {
