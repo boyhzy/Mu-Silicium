@@ -1,4 +1,5 @@
 #include <Library/DebugLib.h>
+#include <Library/PrintLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/BootGraphicsLib.h>
@@ -74,6 +75,9 @@ MassStorageStart ()
   // Start USB Device
   Status = mUsbMsdProtocol->StartDevice (mUsbMsdProtocol);
   if (EFI_ERROR (Status)) {
+    CHAR8 Message[80];
+    AsciiSPrint (Message, sizeof (Message), "StartDevice failed: %r", Status);
+    PrintUI (Message);
     DEBUG ((EFI_D_ERROR, "%a: Failed to Start USB Device! Status = %r\n", __FUNCTION__, Status));
     return;
   }
