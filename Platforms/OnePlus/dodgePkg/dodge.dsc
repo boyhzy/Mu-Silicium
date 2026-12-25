@@ -82,8 +82,6 @@
   DeviceBootManagerLib|dodgePkg/Library/DeviceBootManagerLib/DeviceBootManagerLib.inf
   PlatformBootOptionsLib|dodgePkg/Library/PlatformBootOptionsLib/PlatformBootOptionsLib.inf
   WindowsKernelPatchLib|dodgePkg/Library/WindowsKernelPatchLib/WindowsKernelPatchLib.inf
-  ResetSystemLib|dodgePkg/Library/ResetSystemLib/ResetSystemLib.inf
-  HwResetSystemLib|dodgePkg/Library/ResetSystemLib/ResetSystemLib.inf
 
 [Components]
   ArmPkg/Drivers/CpuDxe/CpuDxe.inf {
