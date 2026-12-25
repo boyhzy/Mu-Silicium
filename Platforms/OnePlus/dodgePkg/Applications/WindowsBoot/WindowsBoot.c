@@ -28,6 +28,41 @@ STATIC CHAR16 mDiagBuf[1024];
 STATIC UINTN  mDiagLen = 0;
 
 STATIC VOID
+WinBootFlushDiag (VOID)
+{
+  EFI_HANDLE *Handles = NULL;
+  UINTN Count = 0;
+  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *Fs;
+  EFI_FILE_PROTOCOL *Root;
+  EFI_FILE_PROTOCOL *File;
+  UINTN Size;
+  STATIC CONST CHAR16 *CONST Paths[] = { L"\\winboot-diag.txt", L"winboot-diag.txt" };
+
+  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &Count, &Handles))) {
+    return;
+  }
+  for (UINTN Index = 0; Index < Count; Index++) {
+    if (EFI_ERROR (gBS->HandleProtocol (Handles[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs))) {
+      continue;
+    }
+    if (EFI_ERROR (Fs->OpenVolume (Fs, &Root))) {
+      continue;
+    }
+    for (UINTN P = 0; P < ARRAY_SIZE (Paths); P++) {
+      if (!EFI_ERROR (Root->Open (Root, &File, (CHAR16 *)Paths[P],
+                      EFI_FILE_MODE_CREATE | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_READ, 0))) {
+        Size = mDiagLen * sizeof (CHAR16);
+        File->Write (File, &Size, mDiagBuf);
+        File->Close (File);
+        break;
+      }
+    }
+    Root->Close (Root);
+  }
+  FreePool (Handles);
+}
+
+STATIC VOID
 WinBootDiag (
   IN CONST CHAR16 *Name,
   IN CONST CHAR16 *Format,
@@ -46,6 +81,7 @@ WinBootDiag (
   gRT->SetVariable ((CHAR16 *)Name, &mWinBootDiagGuid,
     EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
     StrSize (Buf), Buf);
+  WinBootFlushDiag ();
 }
 
 STATIC VOID
@@ -54,30 +90,10 @@ WinBootWriteDiag (
   IN UINTN      FileSystemCount
   )
 {
-  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *Fs;
-  EFI_FILE_PROTOCOL *Root;
-  EFI_FILE_PROTOCOL *File;
-  UINTN Size;
-
-  for (UINTN Index = 0; Index < FileSystemCount; Index++) {
-    if (EFI_ERROR (gBS->HandleProtocol (FileSystems[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs))) {
-      continue;
-    }
-    if (EFI_ERROR (Fs->OpenVolume (Fs, &Root))) {
-      continue;
-    }
-    if (!EFI_ERROR (Root->Open (Root, &File, L"\\winboot-diag.txt",
-                    EFI_FILE_MODE_CREATE | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_READ, 0))) {
-      Size = mDiagLen * sizeof (CHAR16);
-      File->Write (File, &Size, mDiagBuf);
-      File->Close (File);
-      Root->Close (Root);
-      return;
-    }
-    Root->Close (Root);
-  }
+  (VOID)FileSystems;
+  (VOID)FileSystemCount;
+  WinBootFlushDiag ();
 }
-
 
 STATIC EFI_GUID mPayloadGuid = HUMMER_LINUX_PAYLOAD_HOB_GUID;
 VOID HummerUpdateCpuSmbios (EFI_HANDLE ImageHandle);
@@ -263,6 +279,7 @@ WindowsBootEntry (
   UINTN Index;
   EFI_DEVICE_PATH_PROTOCOL *DevicePath;
 
+  WinBootDiag (L"WBD0", L"entry");
   Status = ReservePlatformMemory ();
   if (EFI_ERROR (Status)) {
     WinBootDiag (L"WBD1", L"RPM %r", Status);
