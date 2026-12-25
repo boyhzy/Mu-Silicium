@@ -79,7 +79,13 @@
   ConfigurationMapLib|dodgePkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf
 
 [Components]
-  #
-  # ACPI Tables
-  #
-  #dodge/AcpiTables.inf
+  ArmPkg/Drivers/CpuDxe/CpuDxe.inf {
+    <LibraryClasses>
+      CpuExceptionHandlerLib|dodgePkg/Library/CpuExceptionHandlerLib/CpuExceptionHandlerLib.inf
+  }
+  ArmPkg/Drivers/ArmGicDxe/ArmGicDxe.inf {
+    <BuildOptions>
+      *_CLANGPDB_AARCH64_CC_FLAGS = -DHUMMER_GIC_MASK_UNHANDLED
+  }
+  dodgePkg/Applications/WindowsBoot/WindowsBoot.inf
+  dodgePkg/AcpiTables/AcpiTables.inf

@@ -1,0 +1,58 @@
+[Defines]
+  INF_VERSION = 0x00010005
+  BASE_NAME = WindowsBoot
+  FILE_GUID = AAB3207E-C482-4D64-A5B9-CC4B87214B35
+  MODULE_TYPE = UEFI_APPLICATION
+  VERSION_STRING = 1.0
+  ENTRY_POINT = WindowsBootEntry
+
+[Sources]
+  WindowsBoot.c
+  CpuSmbios.c
+  Pcie0.c
+  Pcie0.h
+  Adsp.c
+  Registry.c
+  Registry.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  PcBdsPkg/PcBdsPkg.dec
+  QcomPkg/QcomPkg.dec
+  dodgePkg/dodge.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  IoLib
+  DevicePathLib
+  DxeServicesTableLib
+  FdtLib
+  HobLib
+  MemoryAllocationLib
+  MsBootPolicyLib
+  PrintLib
+  UefiApplicationEntryPoint
+  UefiBootManagerLib
+  UefiBootServicesTableLib
+  UefiLib
+  WindowsKernelPatchLib
+
+[Protocols]
+  gEfiAcpiSdtProtocolGuid
+  gPreservedBootLogoProtocolGuid
+  gEfiClockProtocolGuid
+  gEfiSmbiosProtocolGuid
+  gEfiBlockIoProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+  gEfiUsbMsdProtocolGuid
+  gEfiUsbfnIoProtocolGuid
+  gQcomScmProtocolGuid
+
+[Guids]
+  gUsbControllerInitGuid
+  gFdtTableGuid
+  gEfiFileInfoGuid
