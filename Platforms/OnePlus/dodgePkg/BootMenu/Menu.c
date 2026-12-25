@@ -4,6 +4,7 @@
 #include <Library/BaseLib.h>
 #include <Library/DeviceBootManagerLib.h>
 #include <Library/PlatformBootManagerLib.h>
+#include <Library/MsBootOptionsLib.h>
 #include <Library/PrintLib.h>
 #include <Library/ResetSystemLib.h>
 #include <Library/UefiBootManagerLib.h>
@@ -124,6 +125,23 @@ SystemInfo (VOID)
   } while (Selection != 0 && Selection != MAX_UINTN);
 }
 
+
+STATIC EFI_STATUS
+BootWindows (VOID)
+{
+  EFI_BOOT_MANAGER_LOAD_OPTION Option;
+  EFI_STATUS Status;
+
+  MsBootOptionsLibRegisterDefaultBootOptions ();
+  ZeroMem (&Option, sizeof (Option));
+  Status = MsBootOptionsLibGetDefaultBootApp (&Option, NULL);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+  EfiBootManagerBoot (&Option);
+  return EFI_SUCCESS;
+}
+
 VOID EFIAPI
 PlatformBootManagerBdsEntry (VOID)
 {
@@ -134,7 +152,7 @@ VOID EFIAPI
 PlatformBootManagerBeforeConsole (VOID)
 {
   STATIC CONST CHAR16 *CONST Entries[] = {
-    L"Boot Android", L"Boot recovery", L"Boot temporary image from USB", L"System information", L"Reboot / power off"
+    L"Boot Android", L"Boot Windows", L"Boot recovery", L"Boot temporary image from USB", L"System information", L"Reboot / power off"
   };
 
   gBS->SetWatchdogTimer (0, 0, 0, NULL);
@@ -161,9 +179,9 @@ PlatformBootManagerBeforeConsole (VOID)
       if (!EFI_ERROR (Status)) {
         BootLog (L"Connecting storage drivers");
         EfiBootManagerConnectAll ();
-        Status = BootAndroid (Action == 1, NULL, 0);
+        Status = BootAndroid (Action == 2, NULL, 0);
       }
-      SetMenuStatus (L"%s: %r", Action == 1 ? L"Recovery" : L"Android", Status);
+      SetMenuStatus (L"%s: %r", Action == 2 ? L"Recovery" : L"Android", Status);
     } else if (Action == 2) {
       BrowseUsb ();
     } else if (Action == 3) {
