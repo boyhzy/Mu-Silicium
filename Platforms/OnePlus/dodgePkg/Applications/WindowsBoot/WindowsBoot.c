@@ -195,14 +195,18 @@ ReservePlatformMemory (VOID)
       return EFI_SUCCESS;
     }
     if (FdtCheckHeader (Dtb) != 0) {
+      WinBootDiag (L"WBD7", L"fdtcheck fail");
       return EFI_COMPROMISED_DATA;
     }
+    WinBootDiag (L"WBD7", L"dtb cfg %p", Dtb);
   }
   Node = FdtPathOffset (Dtb, "/memory");
+  WinBootDiag (L"WBD7", L"node %d", Node);
   if (Node < 0) {
     return EFI_COMPROMISED_DATA;
   }
   Ranges = FdtGetProp (Dtb, Node, "reg", &Length);
+  WinBootDiag (L"WBD7", L"reg %p len %d", Ranges, Length);
   if (Ranges == NULL || Length <= 0 || Length % 16 != 0) {
     return EFI_COMPROMISED_DATA;
   }
@@ -242,6 +246,7 @@ ReservePlatformMemory (VOID)
     }
     Ranges = Sorted;
     Length = (INT32)(Count * 16);
+    WinBootDiag (L"WBD7", L"norm %u", (UINT32)Count);
     if (Count == 0) {
       FreePool (Sorted);
       return EFI_COMPROMISED_DATA;
@@ -253,6 +258,7 @@ ReservePlatformMemory (VOID)
     Limit = SwapBytes64 (ReadUnaligned64 (&Ranges[Index + 1]));
     if (RamStart < RamEnd || Limit == 0 || Limit > MAX_UINT64 - RamStart ||
         ((RamStart | Limit) & EFI_PAGE_MASK) != 0) {
+      WinBootDiag (L"WBD7", L"range%u base %lx size %lx prev %lx", (UINT32)(Index / 2), RamStart, Limit, RamEnd);
       return EFI_COMPROMISED_DATA;
     }
     RamEnd = RamStart + Limit;
