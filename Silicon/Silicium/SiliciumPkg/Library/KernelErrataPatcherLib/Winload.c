@@ -9,100 +9,41 @@
 **/
 
 #include <Library/DebugLib.h>
+#include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/CacheMaintenanceLib.h>
 #include <Library/AssemblyUtilsLib.h>
-#include <Library/BaseLib.h>
+#include <IndustryStandard/PeImage.h>
 
 #include "Winload.h"
 
 //
-// Winload Memory
+// Target Patch Locations
 //
-EFI_PHYSICAL_ADDRESS mWinloadBase = 0;
-EFI_PHYSICAL_ADDRESS mWinloadEnd  = 0;
-
-STATIC
-EFI_STATUS
-GetTextMemory (
-  IN EFI_PHYSICAL_ADDRESS    Base,
-  IN EFI_IMAGE_NT_HEADERS64 *NtHeader)
-{
-  // Get PE Section Headers
-  EFI_IMAGE_SECTION_HEADER *SectionHeader = (EFI_IMAGE_SECTION_HEADER *)((UINTN)&NtHeader->OptionalHeader + NtHeader->FileHeader.SizeOfOptionalHeader);
-
-  // Go thru each Section
-  for (UINT16 i = 0; i < NtHeader->FileHeader.NumberOfSections; i++) {
-    // Verify Section Name
-    if (AsciiStrnCmp ((CHAR8 *)SectionHeader[i].Name, ".text", EFI_IMAGE_SIZEOF_SHORT_NAME) != 0) {
-      continue;
-    }
-
-    // Save .text Memory Range
-    mWinloadBase = Base + SectionHeader[i].VirtualAddress;
-    mWinloadEnd  = mWinloadBase + SectionHeader[i].SizeOfRawData;
-
-    return EFI_SUCCESS;
-  }
-
-  return EFI_NOT_FOUND;
-}
-
-STATIC
-BOOLEAN
-IsValidString (
-  IN CONST CHAR8 *String,
-  IN CONST VOID  *End)
-{
-  BOOLEAN ValidString = FALSE;
-
-  // Go thru each Character
-  for (UINT8 i = 0; i < 32; i++) {
-    // Check for Memory End
-    if ((CONST VOID *)(String + i) >= End) {
-      return FALSE;
-    }
-
-    // Check for Null-Termination
-    if (String[i] == '\0') {
-      ValidString = TRUE;
-      break;
-    }
-
-    // Check for Invalid Characters
-    if (String[i] < 0x20 || String[i] > 0x7E) {
-      break;
-    }
-  }
-
-  return ValidString;
-}
+STATIC EFI_PHYSICAL_ADDRESS mTransferToKernelAddr  = 0;
+STATIC EFI_PHYSICAL_ADDRESS mTargetInstructionAddr = 0;
+STATIC EFI_PHYSICAL_ADDRESS mWinloadBase = 0;
+STATIC UINTN mWinloadLength = 0;
 
 BOOLEAN
 IsWinloadMemory (
   IN EFI_PHYSICAL_ADDRESS Base,
-  IN EFI_PHYSICAL_ADDRESS End)
+  IN UINTN                Length)
 {
-  // Verify Parameter
-  if (Base == 0) {
-    return FALSE;
-  }
-
-  // Verify Memory Size
-  if (sizeof (EFI_IMAGE_DOS_HEADER) > (End - Base)) {
-    return FALSE;
-  }
-
   // Populate DOS Header
   EFI_IMAGE_DOS_HEADER *DosHeader = (EFI_IMAGE_DOS_HEADER *)Base;
+
+  if (Length < sizeof (*DosHeader) + sizeof (EFI_IMAGE_NT_HEADERS64)) {
+    return FALSE;
+  }
 
   // Verify DOS Signature
   if (DosHeader->e_magic != EFI_IMAGE_DOS_SIGNATURE) {
     return FALSE;
   }
 
-  // Verify Memory Size
-  if ((DosHeader->e_lfanew + sizeof (EFI_IMAGE_NT_HEADERS64)) > (End - Base)) {
+  if (DosHeader->e_lfanew < sizeof (*DosHeader) ||
+      (UINTN)DosHeader->e_lfanew > Length - sizeof (EFI_IMAGE_NT_HEADERS64)) {
     return FALSE;
   }
 
@@ -114,80 +55,26 @@ IsWinloadMemory (
     return FALSE;
   }
 
-  // Verify Optional Header Magic
-  if (NtHeader->OptionalHeader.Magic != EFI_IMAGE_NT_OPTIONAL_HDR64_MAGIC) {
+  if (NtHeader->FileHeader.Machine != IMAGE_FILE_MACHINE_ARM64) {
     return FALSE;
-  }
-
-  // Verify Data Directory Presense
-  if (NtHeader->OptionalHeader.NumberOfRvaAndSizes == 0) {
-    return FALSE;
-  }
-
-  // Get Export Directory
-  UINT32 ExportDirRva  = NtHeader->OptionalHeader.DataDirectory[EFI_IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
-  UINT32 ExportDirSize = NtHeader->OptionalHeader.DataDirectory[EFI_IMAGE_DIRECTORY_ENTRY_EXPORT].Size;
-
-  // Verify Export Directory Presense
-  if (ExportDirRva == 0 || ExportDirSize == 0) {
-    return FALSE;
-  }
-
-  // Verify Memory Size
-  if ((ExportDirRva + ExportDirSize) > (End - Base)) {
-    return FALSE;
-  }
-
-  // Populate Export Directory
-  EFI_IMAGE_EXPORT_DIRECTORY *ImgDirExport = (EFI_IMAGE_EXPORT_DIRECTORY *)(Base + ExportDirRva);
-
-  // Verify Name Presense
-  if (ImgDirExport->Name == 0) {
-    return FALSE;
-  }
-
-  // Verify Memory Size
-  if (ImgDirExport->Name > (End - Base)) {
-    return FALSE;
-  }
-
-  // Get Export Directory Name
-  CHAR8 *EntryExportName = (CHAR8 *)(Base + ImgDirExport->Name);
-
-  // Verify Entry Export Name
-  if (!IsValidString (EntryExportName, (CONST VOID *)End)) {
-    return FALSE;
-  }
-
-  // Compare Export Directory Name
-  if (AsciiStriCmp (EntryExportName, "winload.sys") == 0) {
-    // Get Winload .text Memory
-    return GetTextMemory (Base, NtHeader) == EFI_SUCCESS ? TRUE : FALSE;
-  }
-
-  return FALSE;
-}
-
-VOID
-PatchWinloadTransferToKernel (
-  IN UINT8 *ShellCode,
-  IN UINTN  ShellCodeSize)
-{
-  // Verify Winload Memory Range
-  if (mWinloadBase == 0 || mWinloadEnd == 0) {
-    return;
   }
 
   // Go thru each Codebase Semester
   for (UINT8 i = 0; i < ARRAY_SIZE (CodebaseSemester); i++) {
-    // Set TransferToKernel Function Locations
-    EFI_PHYSICAL_ADDRESS TransferToKernelAddr    = mWinloadBase + CodebaseSemester[i].TransferToKernelOffset;
-    EFI_PHYSICAL_ADDRESS NewTransferToKernelAddr = TransferToKernelAddr - ShellCodeSize;
+    // Get "TransferToKernel" Function Offset
+    UINT16 TransferToKernelOffset = CodebaseSemester[i].TransferToKernelOffset;
 
-    // Parse TransferToKernel Function
-    for (EFI_PHYSICAL_ADDRESS Current = TransferToKernelAddr; Current < TransferToKernelAddr + (mWinloadEnd - TransferToKernelAddr); Current += ARM64_INSTRUCTION_LENGTH) {
+    if (TransferToKernelOffset > Length || Length - TransferToKernelOffset < 8) {
+      continue;
+    }
+
+    // Save TransferToKernel Function Location
+    mTransferToKernelAddr = Base + TransferToKernelOffset;
+
+    // Go thru TransferToKernel Memory Area
+    for (EFI_PHYSICAL_ADDRESS Current = mTransferToKernelAddr; Current <= Base + Length - 8; Current += ARM64_INSTRUCTION_LENGTH) {
       // Verify Branch Instruction
-      if (ARM64_INSTRUCTION (Current) != ARM64_BRANCH_LOCATION_INSTRUCTION (Current, TransferToKernelAddr)) {
+      if (ARM64_INSTRUCTION (Current) != ARM64_BRANCH_LOCATION_INSTRUCTION (Current, mTransferToKernelAddr)) {
         continue;
       }
 
@@ -196,28 +83,92 @@ PatchWinloadTransferToKernel (
         continue;
       }
 
-      // Show Detected Codebase Semester
-      DEBUG ((EFI_D_WARN, "[WINLOAD] Detected Codebase Semester = %a\n", CodebaseSemester[i].Name));
+      // Show Winload Details
+      DEBUG ((EFI_D_WARN, "[KEP] Winload Memory Range      = 0x%p - 0x%llx\n", Base, Length));
+      DEBUG ((EFI_D_WARN, "[KEP] Winload Codebase Semester = %a\n", CodebaseSemester[i].Name));
 
-      // Inject Shell Code
-      CopyMem ((VOID *)NewTransferToKernelAddr, (CONST VOID *)ShellCode, ShellCodeSize);
+      // Save Target Patch Instruction
+      mTargetInstructionAddr = Current;
+      mWinloadBase = Base;
+      mWinloadLength = Length;
 
-      // Patch Jump Instruction
-      ARM64_INSTRUCTION (Current) = ARM64_BRANCH_LOCATION_INSTRUCTION (Current, NewTransferToKernelAddr);
-
-      // Flush Cache
-      WriteBackInvalidateDataCacheRange ((VOID *)NewTransferToKernelAddr, ShellCodeSize);
-      InvalidateInstructionCacheRange   ((VOID *)NewTransferToKernelAddr, ShellCodeSize);
-      WriteBackInvalidateDataCacheRange ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
-      InvalidateInstructionCacheRange   ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
-
-      // Show Progress
-      DEBUG ((EFI_D_WARN, "[WINLOAD] Injected Shell Code at 0x%p\n",        NewTransferToKernelAddr));
-      DEBUG ((EFI_D_WARN, "[WINLOAD] Patched Branch Instruction at 0x%p\n", Current));
-      return;
+      return TRUE;
     }
   }
 
-  // Show Failure
-  DEBUG ((EFI_D_ERROR, "[WINLOAD] Failed to Detect Codebase Semester!\n"));
+  return FALSE;
+}
+
+EFI_STATUS
+InstallTransferToKernelPatch (
+  IN UINT8 *ShellCode,
+  IN UINTN ShellCodeSize
+  )
+{
+  EFI_PHYSICAL_ADDRESS Address = 0;
+  EFI_IMAGE_DOS_HEADER *Dos = (VOID *)(UINTN)mWinloadBase;
+  EFI_IMAGE_NT_HEADERS64 *Nt = (VOID *)(UINTN)(mWinloadBase + Dos->e_lfanew);
+  EFI_IMAGE_SECTION_HEADER *Section = (VOID *)((UINT8 *)&Nt->OptionalHeader +
+    Nt->FileHeader.SizeOfOptionalHeader);
+  UINTN Offset;
+  UINTN End;
+  UINTN Index;
+
+  for (Index = 0; Index < Nt->FileHeader.NumberOfSections; Index++, Section++) {
+    Offset = ALIGN_VALUE (Section->Misc.VirtualSize, ARM64_INSTRUCTION_LENGTH);
+    End = Section->SizeOfRawData;
+    if ((Section->Characteristics & EFI_IMAGE_SCN_MEM_EXECUTE) == 0 ||
+        Offset > End || ShellCodeSize > End - Offset ||
+        Section->VirtualAddress > mWinloadLength ||
+        End > mWinloadLength - Section->VirtualAddress) {
+      continue;
+    }
+    Address = mWinloadBase + Section->VirtualAddress + Offset;
+    if (IsZeroBuffer ((VOID *)(UINTN)Address, ShellCodeSize)) {
+      break;
+    }
+    Address = 0;
+  }
+  if (Address == 0) {
+    return EFI_NOT_FOUND;
+  }
+  CopyMem ((VOID *)(UINTN)Address, ShellCode, ShellCodeSize);
+  WriteUnaligned64 ((UINT64 *)(UINTN)(Address + ShellCodeSize - sizeof (UINT64)),
+    mTransferToKernelAddr);
+  ARM64_INSTRUCTION (mTargetInstructionAddr) =
+    ARM64_BRANCH_LOCATION_INSTRUCTION (mTargetInstructionAddr, Address);
+  WriteBackInvalidateDataCacheRange ((VOID *)(UINTN)Address, ShellCodeSize);
+  InvalidateInstructionCacheRange ((VOID *)(UINTN)Address, ShellCodeSize);
+  WriteBackInvalidateDataCacheRange ((VOID *)(UINTN)mTargetInstructionAddr,
+    ARM64_INSTRUCTION_LENGTH);
+  InvalidateInstructionCacheRange ((VOID *)(UINTN)mTargetInstructionAddr,
+    ARM64_INSTRUCTION_LENGTH);
+  return EFI_SUCCESS;
+}
+
+VOID
+PatchTransferToKernel (
+  IN EFI_PHYSICAL_ADDRESS  Base,
+  IN UINT64                Length,
+  IN UINT8                *ShellCode,
+  IN UINTN                 ShellCodeSize)
+{
+  // Set New TarnsferToKernel Address
+  EFI_PHYSICAL_ADDRESS NewTransferToKernelAddr = mTransferToKernelAddr - ShellCodeSize;
+
+  // Inject Jump Instruction
+  ARM64_INSTRUCTION (mTargetInstructionAddr) = ARM64_BRANCH_LOCATION_INSTRUCTION (mTargetInstructionAddr, NewTransferToKernelAddr);
+
+  // Copy Shell Code
+  CopyMem ((VOID *)NewTransferToKernelAddr, (CONST VOID *)ShellCode, ShellCodeSize);
+
+  // Flush Cache
+  WriteBackInvalidateDataCacheRange ((VOID *)NewTransferToKernelAddr, ShellCodeSize);
+  InvalidateInstructionCacheRange   ((VOID *)NewTransferToKernelAddr, ShellCodeSize);
+  WriteBackInvalidateDataCacheRange ((VOID *)mTargetInstructionAddr,  ARM64_INSTRUCTION_LENGTH);
+  InvalidateInstructionCacheRange   ((VOID *)mTargetInstructionAddr,  ARM64_INSTRUCTION_LENGTH);
+
+  // Show Winload Details
+  DEBUG ((EFI_D_WARN, "[KEP] Patched Branch Instruction at 0x%p\n", mTargetInstructionAddr));
+  DEBUG ((EFI_D_WARN, "[KEP] Injected Shell Code at 0x%p\n",        NewTransferToKernelAddr));
 }
