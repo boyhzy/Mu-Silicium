@@ -206,6 +206,47 @@ ReservePlatformMemory (VOID)
   if (Ranges == NULL || Length <= 0 || Length % 16 != 0) {
     return EFI_COMPROMISED_DATA;
   }
+  {
+    UINT64 *Sorted;
+    UINTN  Count;
+    UINTN  Pair;
+    Sorted = AllocatePool ((UINTN)Length);
+    if (Sorted == NULL) {
+      return EFI_OUT_OF_RESOURCES;
+    }
+    Count = 0;
+    for (Pair = 0; Pair < (UINTN)(Length / 16); Pair++) {
+      UINT64 Base = SwapBytes64 (ReadUnaligned64 (&Ranges[Pair * 2]));
+      UINT64 Size = SwapBytes64 (ReadUnaligned64 (&Ranges[Pair * 2 + 1]));
+      if (Size == 0) {
+        continue;
+      }
+      Sorted[Count * 2] = Base;
+      Sorted[Count * 2 + 1] = Size;
+      Count++;
+    }
+    for (UINTN I = 1; I < Count; I++) {
+      UINT64 Base = Sorted[I * 2];
+      UINT64 Size = Sorted[I * 2 + 1];
+      UINTN  J = I;
+      while (J > 0 && Sorted[(J - 1) * 2] > Base) {
+        Sorted[J * 2] = Sorted[(J - 1) * 2];
+        Sorted[J * 2 + 1] = Sorted[(J - 1) * 2 + 1];
+        J--;
+      }
+      Sorted[J * 2] = Base;
+      Sorted[J * 2 + 1] = Size;
+    }
+    for (UINTN I = 0; I < Count * 2; I++) {
+      Sorted[I] = SwapBytes64 (Sorted[I]);
+    }
+    Ranges = Sorted;
+    Length = (INT32)(Count * 16);
+    if (Count == 0) {
+      FreePool (Sorted);
+      return EFI_COMPROMISED_DATA;
+    }
+  }
   RamEnd = 0;
   for (Index = 0; Index < Length / 8; Index += 2) {
     RamStart = SwapBytes64 (ReadUnaligned64 (&Ranges[Index]));
