@@ -43,7 +43,6 @@
 
 [Protocols]
   gEfiAcpiSdtProtocolGuid
-  gPreservedBootLogoProtocolGuid
   gEfiClockProtocolGuid
   gEfiSmbiosProtocolGuid
   gEfiBlockIoProtocolGuid
