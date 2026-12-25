@@ -78,6 +78,7 @@
   # QCOM Libraries
   #
   ConfigurationMapLib|dodgePkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf
+  PlatformBootManagerLib|dodgePkg/BootMenu/BootMenu.inf
   DeviceBootManagerLib|dodgePkg/Library/DeviceBootManagerLib/DeviceBootManagerLib.inf
   PlatformBootOptionsLib|dodgePkg/Library/PlatformBootOptionsLib/PlatformBootOptionsLib.inf
   WindowsKernelPatchLib|dodgePkg/Library/WindowsKernelPatchLib/WindowsKernelPatchLib.inf

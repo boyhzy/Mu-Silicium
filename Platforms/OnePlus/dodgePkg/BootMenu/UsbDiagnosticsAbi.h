@@ -1,0 +1,3 @@
+#define DODGE_UCSI_ABI 0
+#define DODGE_USB_CONFIG_ABI 0
+#define DODGE_USB_POWER_ABI 0

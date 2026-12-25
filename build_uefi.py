@@ -328,7 +328,7 @@ def create_android_boot_img (ctx: BuildContext, image_kernel_config: dict, image
     cmd = [
         sys.executable, str (mkbootimg),
         "--kernel",     str (android_kernel),
-        "--ramdisk",    "Resources/ramdisk",
+        "--ramdisk",    "Resources/bootmenu-empty-ramdisk",
         "-o",           output_file_name
     ]
 

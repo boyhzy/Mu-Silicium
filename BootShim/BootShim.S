@@ -31,11 +31,15 @@ _CopyLoop:
   ldr   x5, =FD_BASE
 
 _Entry:
+  ldr x7, =0xA7400000
+  str x0, [x7]
+  dsb sy
   br    x5
 
 _Dead:
   b     _Dead
 
+.ascii "DODGE-BOOT-MENU"
 .text
 .align 4
 
