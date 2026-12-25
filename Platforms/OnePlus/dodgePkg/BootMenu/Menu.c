@@ -167,6 +167,32 @@ BootFvApp (
 STATIC EFI_STATUS
 BootWindows (VOID)
 {
+  EFI_HANDLE *Handles = NULL;
+  UINTN Count = 0;
+  UINTN Found = 0;
+  EFI_STATUS Status;
+
+  Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &Count, &Handles);
+  if (EFI_ERROR (Status)) {
+    BootLog (L"FS locate: %r", Status);
+    return Status;
+  }
+  BootLog (L"FS handles: %u", (UINT32)Count);
+  for (UINTN Index = 0; Index < Count; Index++) {
+    EFI_DEVICE_PATH_PROTOCOL *Path = FileDevicePath (Handles[Index], L"\\EFI\\BOOT\\BOOTAA64.EFI");
+    EFI_HANDLE Child;
+    if (Path == NULL) {
+      continue;
+    }
+    Status = gBS->LoadImage (TRUE, gImageHandle, Path, NULL, 0, &Child);
+    FreePool (Path);
+    if (!EFI_ERROR (Status)) {
+      gBS->UnloadImage (Child);
+      Found++;
+    }
+  }
+  BootLog (L"bootaa64 on FS: %u", (UINT32)Found);
+  FreePool (Handles);
   return BootFvApp (&mWindowsBootGuid, L"Windows Boot");
 }
 
