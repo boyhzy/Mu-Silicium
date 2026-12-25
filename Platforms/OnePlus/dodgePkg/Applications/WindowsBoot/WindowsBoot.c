@@ -19,7 +19,29 @@
 #include <Protocol/UsbFunctionIo.h>
 #include <Protocol/SimpleFileSystem.h>
 #include <LinuxPayload.h>
+#include <Library/PrintLib.h>
+#include <Library/UefiRuntimeServicesTableLib.h>
 #include "Pcie0.h"
+
+STATIC EFI_GUID mWinBootDiagGuid = { 0x5b1f3e6a, 0x2c44, 0x4a2e, { 0x9b, 0x1f, 0x3c, 0xd7, 0x55, 0x10, 0xe2, 0x71 } };
+
+STATIC VOID
+WinBootDiag (
+  IN CONST CHAR16 *Name,
+  IN CONST CHAR16 *Format,
+  ...
+  )
+{
+  CHAR16 Buf[200];
+  VA_LIST Args;
+  VA_START (Args, Format);
+  UnicodeVSPrint (Buf, sizeof (Buf), Format, Args);
+  VA_END (Args);
+  gRT->SetVariable ((CHAR16 *)Name, &mWinBootDiagGuid,
+    EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+    StrSize (Buf), Buf);
+}
+
 
 STATIC EFI_GUID mPayloadGuid = HUMMER_LINUX_PAYLOAD_HOB_GUID;
 VOID HummerUpdateCpuSmbios (EFI_HANDLE ImageHandle);
@@ -43,7 +65,11 @@ BootWindows (
   }
   Status = gBS->LoadImage (TRUE, ImageHandle, Path, NULL, 0, &Child);
   FreePool (Path);
+  if (EFI_ERROR (Status)) {
+    WinBootDiag (L"WBD4", L"Load %r", Status);
+  }
   if (!EFI_ERROR (Status)) {
+    WinBootDiag (L"WBD4", L"Load ok");
     Pcie0Initialize ();
     MmioWrite32 (0x0F135004, 0);
     MmioWrite32 (0x0F135000, 0x200);
@@ -59,9 +85,11 @@ BootWindows (
     }
     FirmwareInitialize (FileSystems, FileSystemCount);
     Status = InstallWindowsKernelPatch ();
+    WinBootDiag (L"WBD5", L"Patch %r", Status);
     if (!EFI_ERROR (Status)) {
       HummerUpdateCpuSmbios (ImageHandle);
       Status = gBS->StartImage (Child, NULL, NULL);
+      WinBootDiag (L"WBD6", L"Start %r", Status);
     }
     UninstallWindowsKernelPatch ();
     gBS->UnloadImage (Child);
@@ -201,8 +229,10 @@ WindowsBootEntry (
 
   Status = ReservePlatformMemory ();
   if (EFI_ERROR (Status)) {
+    WinBootDiag (L"WBD1", L"RPM %r", Status);
     return Status;
   }
+  WinBootDiag (L"WBD1", L"RPM ok");
   Status = gBS->LocateProtocol (&gEfiUsbMsdProtocolGuid, NULL, (VOID **)&Msd);
   if (!EFI_ERROR (Status) && Msd->StopDevice != NULL) {
     Status = Msd->StopDevice (Msd);
@@ -244,12 +274,14 @@ WindowsBootEntry (
     return Status;
   }
 
+  WinBootDiag (L"WBD2", L"FS %u", (UINT32)Count);
   Status = EFI_NOT_FOUND;
   for (Index = 0; Index < Count; Index++) {
     DevicePath = DevicePathFromHandle (Handles[Index]);
     if (DevicePath == NULL || MsBootPolicyLibIsDevicePathUsb (DevicePath)) {
       continue;
     }
+    WinBootDiag (L"WBD3", L"FS%u", (UINT32)Index);
     Status = BootWindows (ImageHandle, Handles[Index], Handles, Count);
     if (!EFI_ERROR (Status)) {
       break;
