@@ -13,6 +13,8 @@
 #include <Library/UefiLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Guid/EventGroup.h>
+#include <Protocol/LoadedImage.h>
+#include <Library/DevicePathLib.h>
 #include <Protocol/EFIPmicPon.h>
 
 STATIC VOID
@@ -127,19 +129,36 @@ SystemInfo (VOID)
 }
 
 
+STATIC CONST EFI_GUID mWindowsBootGuid = { 0xAAB3207E, 0xC482, 0x4D64, { 0xA5, 0xB9, 0xCC, 0x4B, 0x87, 0x21, 0x4B, 0x35 } };
+
 STATIC EFI_STATUS
 BootWindows (VOID)
 {
+  EFI_LOADED_IMAGE_PROTOCOL *LoadedImage;
+  MEDIA_FW_VOL_FILEPATH_DEVICE_PATH FileNode;
+  EFI_DEVICE_PATH_PROTOCOL *Path;
   EFI_BOOT_MANAGER_LOAD_OPTION Option;
   EFI_STATUS Status;
 
-  MsBootOptionsLibRegisterDefaultBootOptions ();
-  ZeroMem (&Option, sizeof (Option));
-  Status = MsBootOptionsLibGetDefaultBootApp (&Option, NULL);
+  Status = gBS->HandleProtocol (gImageHandle, &gEfiLoadedImageProtocolGuid, (VOID **)&LoadedImage);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+  EfiInitializeFwVolDevicepathNode (&FileNode, &mWindowsBootGuid);
+  Path = AppendDevicePathNode (DevicePathFromHandle (LoadedImage->DeviceHandle), (EFI_DEVICE_PATH_PROTOCOL *)&FileNode);
+  if (Path == NULL) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+  Status = EfiBootManagerInitializeLoadOption (
+             &Option, LoadOptionNumberUnassigned, LoadOptionTypeBoot,
+             LOAD_OPTION_ACTIVE | LOAD_OPTION_CATEGORY_APP,
+             L"Windows Boot", Path, NULL, 0);
+  FreePool (Path);
   if (EFI_ERROR (Status)) {
     return Status;
   }
   EfiBootManagerBoot (&Option);
+  EfiBootManagerFreeLoadOption (&Option);
   return EFI_SUCCESS;
 }
 
