@@ -2,6 +2,7 @@
 #include "BootMenu.h"
 
 #include <Library/BaseLib.h>
+#include <Library/BaseMemoryLib.h>
 #include <Library/DeviceBootManagerLib.h>
 #include <Library/PlatformBootManagerLib.h>
 #include <Library/MsBootOptionsLib.h>
