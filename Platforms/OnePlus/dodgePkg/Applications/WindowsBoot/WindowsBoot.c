@@ -66,7 +66,7 @@ WinBootWriteDiag (
     if (EFI_ERROR (Fs->OpenVolume (Fs, &Root))) {
       continue;
     }
-    if (!EFI_ERROR (Root->Open (Root, &File, L"\winboot-diag.txt",
+    if (!EFI_ERROR (Root->Open (Root, &File, L"\\winboot-diag.txt",
                     EFI_FILE_MODE_CREATE | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_READ, 0))) {
       Size = mDiagLen * sizeof (CHAR16);
       File->Write (File, &Size, mDiagBuf);
