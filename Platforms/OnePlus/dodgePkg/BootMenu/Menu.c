@@ -170,6 +170,7 @@ BootWindows (VOID)
   EFI_HANDLE *Handles = NULL;
   UINTN Count = 0;
   UINTN Found = 0;
+  EFI_HANDLE BootChild = NULL;
   EFI_STATUS Status;
 
   Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiSimpleFileSystemProtocolGuid, NULL, &Count, &Handles);
@@ -187,12 +188,21 @@ BootWindows (VOID)
     Status = gBS->LoadImage (TRUE, gImageHandle, Path, NULL, 0, &Child);
     FreePool (Path);
     if (!EFI_ERROR (Status)) {
-      gBS->UnloadImage (Child);
       Found++;
+      if (BootChild == NULL) {
+        BootChild = Child;
+      } else {
+        gBS->UnloadImage (Child);
+      }
     }
   }
   BootLog (L"bootaa64 on FS: %u", (UINT32)Found);
   FreePool (Handles);
+  if (BootChild != NULL) {
+    EFI_STATUS StartStatus = gBS->StartImage (BootChild, NULL, NULL);
+    BootLog (L"bootmgr start: %r", StartStatus);
+    gBS->UnloadImage (BootChild);
+  }
   return BootFvApp (&mWindowsBootGuid, L"Windows Boot");
 }
 
