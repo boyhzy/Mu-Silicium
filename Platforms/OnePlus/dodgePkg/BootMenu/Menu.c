@@ -158,9 +158,12 @@ BootFvApp (
   Status = gBS->LoadImage (TRUE, gImageHandle, Path, NULL, 0, &Child);
   FreePool (Path);
   if (EFI_ERROR (Status)) {
+    BootLog (L"LoadWindowsBoot: %r", Status);
     return Status;
   }
+  BootLog (L"WindowsBoot image loaded");
   Status = gBS->StartImage (Child, NULL, NULL);
+  BootLog (L"WindowsBoot returned: %r", Status);
   return Status;
 }
 
