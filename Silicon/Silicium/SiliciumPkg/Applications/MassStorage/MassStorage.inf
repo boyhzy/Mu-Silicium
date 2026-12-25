@@ -21,6 +21,7 @@
   UefiApplicationEntryPoint
   BootGraphicsLib
   DevicePathLib
+  PrintLib
   UefiLib
 
 [Guids]
