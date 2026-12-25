@@ -1,0 +1,30 @@
+name: Build dodge UEFI
+
+on:
+  workflow_dispatch:
+
+env:
+  CI_BUILD: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup environment
+        run: bash ./setup_env.sh -p apt
+
+      - name: Build dodge UEFI
+        run: python3 build_uefi.py -d dodge -r DEBUG
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: uefi-dodge
+          path: Mu-dodge*
+          if-no-files-found: error
