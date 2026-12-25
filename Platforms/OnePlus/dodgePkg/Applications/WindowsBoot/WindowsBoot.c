@@ -200,7 +200,18 @@ ReservePlatformMemory (VOID)
     }
     WinBootDiag (L"WBD7", L"dtb cfg %p", Dtb);
   }
-  Node = FdtPathOffset (Dtb, "/memory");
+  Node = -1;
+  {
+    INT32 Child;
+    for (Child = FdtFirstSubnode (Dtb, 0); Child >= 0; Child = FdtNextSubnode (Dtb, Child)) {
+      INT32 NameLength = 0;
+      CONST CHAR8 *NodeName = FdtGetName (Dtb, Child, &NameLength);
+      if (NodeName != NULL && AsciiStrCmp (NodeName, "memory") == 0) {
+        Node = Child;
+        break;
+      }
+    }
+  }
   WinBootDiag (L"WBD7", L"node %d", Node);
   if (Node < 0) {
     return EFI_COMPROMISED_DATA;
