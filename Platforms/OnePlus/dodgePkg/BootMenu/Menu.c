@@ -180,6 +180,12 @@ BootMassStorage (VOID)
 }
 
 VOID EFIAPI
+PlatformBootManagerBdsEntry (VOID)
+{
+  DeviceBootManagerBdsEntry ();
+}
+
+VOID EFIAPI
 PlatformBootManagerBeforeConsole (VOID)
 {
   STATIC CONST CHAR16 *CONST Entries[] = {
