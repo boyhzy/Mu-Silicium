@@ -20,4 +20,4 @@
   PcdLib
 
 [FixedPcd]
-  gQcomPkgTokenSpaceGuid.PcdMassStorageFile
+  gSiliciumPkgTokenSpaceGuid.PcdMassStorageFile
