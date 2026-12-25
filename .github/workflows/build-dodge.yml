@@ -27,6 +27,9 @@ jobs:
       - name: Setup environment
         run: bash ./setup_env.sh -p apt
 
+      - name: Install ACPICA (iasl)
+        run: sudo apt-get install -y acpica-tools
+
       - name: Build dodge UEFI
         run: python3 build_uefi.py -d dodge -r ${{ inputs.mode }}
 
