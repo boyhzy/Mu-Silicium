@@ -2,6 +2,14 @@ name: Build dodge UEFI
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Build type'
+        type: choice
+        default: 'RELEASE'
+        options:
+          - RELEASE
+          - DEBUG
 
 env:
   CI_BUILD: true
@@ -20,11 +28,11 @@ jobs:
         run: bash ./setup_env.sh -p apt
 
       - name: Build dodge UEFI
-        run: python3 build_uefi.py -d dodge -r DEBUG
+        run: python3 build_uefi.py -d dodge -r ${{ inputs.mode }}
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: uefi-dodge
+          name: uefi-dodge-${{ inputs.mode }}
           path: Mu-dodge*
           if-no-files-found: error
