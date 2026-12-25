@@ -175,7 +175,7 @@ PlatformBootManagerBeforeConsole (VOID)
       continue;
     }
     Selected = Action;
-    if (Action == 0 || Action == 1) {
+    if (Action == 0 || Action == 2) {
       EFI_STATUS Status = HandoffStatus;
       if (!EFI_ERROR (Status)) {
         BootLog (L"Connecting storage drivers");
@@ -183,9 +183,13 @@ PlatformBootManagerBeforeConsole (VOID)
         Status = BootAndroid (Action == 2, NULL, 0);
       }
       SetMenuStatus (L"%s: %r", Action == 2 ? L"Recovery" : L"Android", Status);
-    } else if (Action == 2) {
-      BrowseUsb ();
+    } else if (Action == 1) {
+      BootLog (L"Connecting storage drivers");
+      EfiBootManagerConnectAll ();
+      SetMenuStatus (L"Windows: %r", BootWindows ());
     } else if (Action == 3) {
+      BrowseUsb ();
+    } else if (Action == 4) {
       SystemInfo ();
     } else {
       PowerMenu ();
