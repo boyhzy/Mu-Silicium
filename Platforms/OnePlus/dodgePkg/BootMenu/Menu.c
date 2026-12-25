@@ -131,9 +131,13 @@ SystemInfo (VOID)
 
 
 STATIC CONST EFI_GUID mWindowsBootGuid = { 0xAAB3207E, 0xC482, 0x4D64, { 0xA5, 0xB9, 0xCC, 0x4B, 0x87, 0x21, 0x4B, 0x35 } };
+STATIC CONST EFI_GUID mMassStorageGuid = { 0xFB14ECD8, 0x9432, 0x48B8, { 0xA6, 0x92, 0xAE, 0x4B, 0xC1, 0x9D, 0x56, 0x8B } };
 
 STATIC EFI_STATUS
-BootWindows (VOID)
+BootFvApp (
+  IN EFI_GUID *AppGuid,
+  IN CONST CHAR16 *Name
+  )
 {
   EFI_LOADED_IMAGE_PROTOCOL *LoadedImage;
   MEDIA_FW_VOL_FILEPATH_DEVICE_PATH FileNode;
@@ -145,7 +149,7 @@ BootWindows (VOID)
   if (EFI_ERROR (Status)) {
     return Status;
   }
-  EfiInitializeFwVolDevicepathNode (&FileNode, &mWindowsBootGuid);
+  EfiInitializeFwVolDevicepathNode (&FileNode, AppGuid);
   Path = AppendDevicePathNode (DevicePathFromHandle (LoadedImage->DeviceHandle), (EFI_DEVICE_PATH_PROTOCOL *)&FileNode);
   if (Path == NULL) {
     return EFI_OUT_OF_RESOURCES;
@@ -153,7 +157,7 @@ BootWindows (VOID)
   Status = EfiBootManagerInitializeLoadOption (
              &Option, LoadOptionNumberUnassigned, LoadOptionTypeBoot,
              LOAD_OPTION_ACTIVE | LOAD_OPTION_CATEGORY_APP,
-             L"Windows Boot", Path, NULL, 0);
+             Name, Path, NULL, 0);
   FreePool (Path);
   if (EFI_ERROR (Status)) {
     return Status;
@@ -163,17 +167,23 @@ BootWindows (VOID)
   return EFI_SUCCESS;
 }
 
-VOID EFIAPI
-PlatformBootManagerBdsEntry (VOID)
+STATIC EFI_STATUS
+BootWindows (VOID)
 {
-  DeviceBootManagerBdsEntry ();
+  return BootFvApp (&mWindowsBootGuid, L"Windows Boot");
+}
+
+STATIC EFI_STATUS
+BootMassStorage (VOID)
+{
+  return BootFvApp (&mMassStorageGuid, L"USB Mass Storage");
 }
 
 VOID EFIAPI
 PlatformBootManagerBeforeConsole (VOID)
 {
   STATIC CONST CHAR16 *CONST Entries[] = {
-    L"Boot Android", L"Boot Windows", L"Boot recovery", L"Boot temporary image from USB", L"System information", L"Reboot / power off"
+    L"Boot Android", L"Boot Windows", L"Boot recovery", L"Boot temporary image from USB", L"USB mass storage", L"System information", L"Reboot / power off"
   };
 
   gBS->SetWatchdogTimer (0, 0, 0, NULL);
@@ -210,6 +220,8 @@ PlatformBootManagerBeforeConsole (VOID)
     } else if (Action == 3) {
       BrowseUsb ();
     } else if (Action == 4) {
+      SetMenuStatus (L"USB mass storage: %r", BootMassStorage ());
+    } else if (Action == 5) {
       SystemInfo ();
     } else {
       PowerMenu ();
