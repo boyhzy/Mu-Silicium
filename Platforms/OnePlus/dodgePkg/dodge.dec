@@ -1,0 +1,11 @@
+[Defines]
+  DEC_SPECIFICATION = 0x00010005
+  PACKAGE_NAME = dodgePkg
+  PACKAGE_GUID = 9C3A2E44-7B6D-4F5A-9C2B-1E8D7A6B5C4D
+  PACKAGE_VERSION = 0.1
+
+[Includes]
+  Include
+
+[LibraryClasses]
+  WindowsKernelPatchLib|Include/Library/WindowsKernelPatchLib.h
