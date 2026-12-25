@@ -142,9 +142,10 @@ BootFvApp (
   EFI_LOADED_IMAGE_PROTOCOL *LoadedImage;
   MEDIA_FW_VOL_FILEPATH_DEVICE_PATH FileNode;
   EFI_DEVICE_PATH_PROTOCOL *Path;
-  EFI_BOOT_MANAGER_LOAD_OPTION Option;
+  EFI_HANDLE Child;
   EFI_STATUS Status;
 
+  (VOID)Name;
   Status = gBS->HandleProtocol (gImageHandle, &gEfiLoadedImageProtocolGuid, (VOID **)&LoadedImage);
   if (EFI_ERROR (Status)) {
     return Status;
@@ -154,17 +155,13 @@ BootFvApp (
   if (Path == NULL) {
     return EFI_OUT_OF_RESOURCES;
   }
-  Status = EfiBootManagerInitializeLoadOption (
-             &Option, LoadOptionNumberUnassigned, LoadOptionTypeBoot,
-             LOAD_OPTION_ACTIVE | LOAD_OPTION_CATEGORY_APP,
-             Name, Path, NULL, 0);
+  Status = gBS->LoadImage (TRUE, gImageHandle, Path, NULL, 0, &Child);
   FreePool (Path);
   if (EFI_ERROR (Status)) {
     return Status;
   }
-  EfiBootManagerBoot (&Option);
-  EfiBootManagerFreeLoadOption (&Option);
-  return EFI_SUCCESS;
+  Status = gBS->StartImage (Child, NULL, NULL);
+  return Status;
 }
 
 STATIC EFI_STATUS
