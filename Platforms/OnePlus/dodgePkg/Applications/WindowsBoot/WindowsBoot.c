@@ -18,7 +18,6 @@
 #include <Protocol/BlockIo.h>
 #include <Protocol/UsbFunctionIo.h>
 #include <Protocol/SimpleFileSystem.h>
-#include <Protocol/PreservedBootLogo.h>
 #include <LinuxPayload.h>
 #include "Pcie0.h"
 
@@ -37,7 +36,6 @@ BootWindows (
   EFI_STATUS Status;
   EFI_DEVICE_PATH_PROTOCOL *Path;
   EFI_HANDLE Child;
-  EFI_PRESERVED_BOOT_LOGO_PROTOCOL *Logo;
 
   Path = FileDevicePath (FileSystemHandle, L"\\EFI\\BOOT\\BOOTAA64.EFI");
   if (Path == NULL) {
@@ -63,9 +61,6 @@ BootWindows (
     Status = InstallWindowsKernelPatch ();
     if (!EFI_ERROR (Status)) {
       HummerUpdateCpuSmbios (ImageHandle);
-      if (!EFI_ERROR (gBS->LocateProtocol (&gPreservedBootLogoProtocolGuid, NULL, (VOID **)&Logo))) {
-        Logo->Restore ();
-      }
       Status = gBS->StartImage (Child, NULL, NULL);
     }
     UninstallWindowsKernelPatch ();
