@@ -118,7 +118,7 @@ ReservePlatformMemory (VOID)
       return EFI_COMPROMISED_DATA;
     }
   }
-  Node = FdtPathOffset (Dtb, "/memory@81960000");
+  Node = FdtPathOffset (Dtb, "/memory");
   if (Node < 0) {
     return EFI_COMPROMISED_DATA;
   }
