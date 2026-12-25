@@ -166,7 +166,7 @@ PlatformBootManagerBeforeConsole (VOID)
   EfiBootManagerDispatchDeferredImages ();
 
   UINTN Selected = 0;
-  UINT32 TimeoutSeconds = 10;
+  UINT32 TimeoutSeconds = 0;
   for (;;) {
     UINTN Action = ChooseListWithTimeout (L"OnePlus 13 boot menu", Entries, ARRAY_SIZE (Entries),
                                          Selected, TimeoutSeconds);
