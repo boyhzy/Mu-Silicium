@@ -136,14 +136,13 @@ BootWindows (
       }
     }
     FirmwareInitialize (FileSystems, FileSystemCount);
-    Status = InstallWindowsKernelPatch ();
-    WinBootDiag (L"WBD5", L"Patch %r", Status);
+    Status = EFI_SUCCESS; /* KEP disabled for A/B test */
+    WinBootDiag (L"WBD5", L"Patch off");
     if (!EFI_ERROR (Status)) {
       HummerUpdateCpuSmbios (ImageHandle);
       Status = gBS->StartImage (Child, NULL, NULL);
       WinBootDiag (L"WBD6", L"Start %r", Status);
     }
-    UninstallWindowsKernelPatch ();
     gBS->UnloadImage (Child);
   }
   return Status;
