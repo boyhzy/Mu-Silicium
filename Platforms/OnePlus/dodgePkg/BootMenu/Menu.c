@@ -176,6 +176,8 @@ BootWindows (VOID)
 STATIC EFI_STATUS
 BootMassStorage (VOID)
 {
+  EfiEventGroupSignal (&gUsbControllerInitGuid);
+  EfiBootManagerConnectAll ();
   return BootFvApp (&mMassStorageGuid, L"USB Mass Storage");
 }
 
