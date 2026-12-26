@@ -136,13 +136,14 @@ BootWindows (
       }
     }
     FirmwareInitialize (FileSystems, FileSystemCount);
-    Status = EFI_SUCCESS; /* KEP disabled for A/B test */
-    WinBootDiag (L"WBD5", L"Patch off");
+    Status = InstallWindowsKernelPatch ();
+    WinBootDiag (L"WBD5", L"Patch %r", Status);
     if (!EFI_ERROR (Status)) {
       HummerUpdateCpuSmbios (ImageHandle);
       Status = gBS->StartImage (Child, NULL, NULL);
       WinBootDiag (L"WBD6", L"Start %r", Status);
     }
+    UninstallWindowsKernelPatch ();
     gBS->UnloadImage (Child);
   }
   return Status;
@@ -337,12 +338,8 @@ WindowsBootEntry (
   EFI_DEVICE_PATH_PROTOCOL *DevicePath;
 
   WinBootDiag (L"WBD0", L"entry");
-  Status = ReservePlatformMemory ();
-  if (EFI_ERROR (Status)) {
-    WinBootDiag (L"WBD1", L"RPM %r", Status);
-    return Status;
-  }
-  WinBootDiag (L"WBD1", L"RPM ok");
+  Status = EFI_SUCCESS; /* RPM disabled for A/B test */
+  WinBootDiag (L"WBD1", L"RPM off");
   Status = gBS->LocateProtocol (&gEfiUsbMsdProtocolGuid, NULL, (VOID **)&Msd);
   if (!EFI_ERROR (Status) && Msd->StopDevice != NULL) {
     Status = Msd->StopDevice (Msd);
